@@ -1,0 +1,74 @@
+{
+	"version": "0.2.0",
+	"configurations":
+	[
+		{
+			"name": "Debug: Client",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/client.exe",
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		},
+		{
+			"name": "Debug: Server",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/server.exe",
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		},
+		{
+			"name": "Debug: Comm",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/Bidirectional_Communication.exe",
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		},
+		{
+			"name": "Debug: Comm Help",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/Bidirectional_Communication.exe",
+			"args":
+			[
+				"help",
+			],
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		},
+		{
+			"name": "Debug: Comm Client",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/Bidirectional_Communication.exe",
+			"args":
+			[
+				"connect",
+				"-s",
+				"localhost",
+			],
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		},
+		{
+			"name": "Debug: Comm Host",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"cwd": "${workspaceRoot}",
+			"program": "${command:cmake.buildDirectory}/src/programs/${command:cmake.buildType}/Bidirectional_Communication.exe",
+			"args":
+			[
+				"host",
+			],
+			"preLaunchTask": "CMake: build",
+			"console": "externalTerminal"
+		}
+	]
+}

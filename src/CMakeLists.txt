@@ -12,3 +12,5 @@ target_include_directories( Networking
 	INTERFACE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+add_subdirectory( programs )

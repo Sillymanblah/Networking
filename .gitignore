@@ -4,3 +4,6 @@ bin
 # IDE folders
 .vs
 .vscode
+
+# Launch Configurations allowed
+!.vscode/launch.json
