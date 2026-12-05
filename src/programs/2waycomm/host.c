@@ -4,29 +4,26 @@
 #include <stdlib.h>
 #include <string.h>
 
-const char* verify( Socket* socket, const char* name, const char* password )
+bool verify( Socket* socket, const Name* room_name, Name* their_name )
 {
-	VerificationHeader ours = { .block = KNOWN_BLOCK, .key = INITIAL_KEY, .name = name, .password = "" };
+	static const Block verification_block = CLIENT_BLOCK;
+	VerificationHeader ours = { .block = SERVER_BLOCK };
 	VerificationHeader theirs;
 
-	if ( socket_recieve( socket, &theirs, sizeof( theirs ) ) != sizeof( theirs ) ) return NULL;
+	if ( socket_recieve( socket, &theirs, sizeof( theirs ) ) != sizeof( theirs ) ) return false;
 
-	decrypt( &theirs, sizeof( theirs ) );
+	if ( memcmp( theirs.block, verification_block, sizeof( Block ) ) != 0 ) return false;
 
-	if ( theirs.block != ours.block ) return NULL;
-	
-	if ( strcmp( theirs.password, password ) != 0 ) return NULL;
+	memcpy( &( ours.name ), room_name, sizeof( Name ) );
 
-	set_key( &( theirs.key ) );
+	if ( socket_send( socket, &ours, sizeof( ours ) ) != sizeof( ours ) ) return false;
 
-	encrypt( &( ours.block ), sizeof( ours ) );
+	memcpy( &( their_name ), theirs.name, sizeof( Name ) );
 
-	if ( socket_send( socket, &ours, sizeof( ours ) ) != sizeof( ours ) ) return NULL;
-
-	return theirs.name;
+	return true;
 }
 
-Result host( const char* port_str )
+Result host( const char* port_str, const Name* name, const Password* password )
 {
 	char* end;
 	uint64_t port = strtol( port_str, &end, 10 );
@@ -57,9 +54,9 @@ Result host( const char* port_str )
 	{
 		Socket* client = socket_accept( socket );
 
-		const char* connected_name = verify( client );
-		if ( connected_name ) communicate( client );
-
+		Name connected_name;
+		if ( verify( client, name, &connected_name ) ) handle_communication( client );
+		else socket_close( client );
 		socket_close( client );
 
 		printf( "Would you like to leave open the host to let another connection in ('y'/'n')?\n" );
