@@ -23,7 +23,7 @@ bool verify_client( Socket* socket, const Name* room_name, Name* their_name, con
 
 	if ( !verified_send( socket, &ours, sizeof( ours ) ) ) verified = false;
 
-	memcpy( &( their_name ), theirs.name, sizeof( Name ) );
+	memcpy( their_name, &( theirs.name ), sizeof( Name ) );
 
 	char response = verified ? ( password ? VERIFICATION_PASSWORD_REQUIRED : VERIFICATION_SUCCESS ) : VERIFICATION_FAILED;
 

@@ -21,7 +21,7 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 
 	char response;
 
-	if ( !verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) || response == VERIFICATION_FAILED ) return false;
+	if ( !verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
 
 	if ( response == VERIFICATION_PASSWORD_REQUIRED )
 	{
