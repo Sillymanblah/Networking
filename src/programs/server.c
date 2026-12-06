@@ -39,7 +39,7 @@ int main()
 			continue;
 		}
 
-		size_t bytes = socket_recieve( client, buffer, sizeof( buffer ) );
+		size_t bytes = socket_receive( client, buffer, sizeof( buffer ) );
 
 		printf( "Recieved \"%0.*s\" from the client, repeating it back...", (int) bytes, buffer );
 

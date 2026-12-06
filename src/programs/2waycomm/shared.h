@@ -6,9 +6,11 @@
 
 #include <stdio.h>
 
-Socket* get_socket()
+#define SOCKET_TYPE SocketTypeIPv4
+
+static inline Socket* get_socket()
 {
-	return socket_open( SocketTypeIPv4 );
+	return socket_open( SOCKET_TYPE );
 }
 
 #define MAKE_ADDRESS MAKE_IPV4_ADDRESS
@@ -29,23 +31,35 @@ typedef struct VerificationHeader
 	Name name;
 } VerificationHeader;
 
-typedef struct ClientMessage
+#define VERIFICATION_FOLLOW_UP_LENGTH 1
+#define VERIFICATION_SUCCESS 'S'
+#define VERIFICATION_FAILED 'F'
+#define VERIFICATION_PASSWORD_REQUIRED 'P'
+
+#define MAX_MESSAGE_LENGTH 500
+typedef char Message[ MAX_MESSAGE_LENGTH ];
+
+typedef struct UserMessage
 {
 	Name user;
 	char message[];
-} ClientMessage;
-
-typedef struct VerificationResult
-{
-	Key ours;
-	Key theirs;
-} VerificationResult;
+} UserMessage;
 
 #define CLIENT_BLOCK { 0xaf, 0x84, 0xb5, 0x1c }
-#define SERVER_BLOCK { 0xaf, 0x84, 0xb5, 0x1c }
+#define SERVER_BLOCK { 0xfa, 0x48, 0x5b, 0xc1 }
 #define INITIAL_KEY { 0x96, 0x53, 0x93, 0x56, 0x35, 0x69, 0x39, 0x65 }
 
 void encrypt( Key* key, void* buffer, size_t length );
 void decrypt( Key* key, void* buffer, size_t length );
+
+bool verified_send( Socket* socket, const void* buffer, size_t bytes )
+{
+	return socket_send( socket, buffer, bytes ) == bytes;
+}
+
+bool verified_receive( Socket* socket, void* buffer, size_t bytes )
+{
+	return socket_receive( socket, buffer, bytes ) == bytes;
+}
 
 #endif // SHARED_H

@@ -58,7 +58,7 @@ bool socket_listen( Socket* socket, int backlog );
 Socket* socket_accept( Socket* socket );
 bool socket_connect( Socket* socket, const SocketAddress* address );
 size_t socket_send( Socket* socket, const void* buffer, size_t bytes );
-size_t socket_recieve( Socket* socket, void* buffer, size_t bytes );
+size_t socket_receive( Socket* socket, void* buffer, size_t bytes );
 bool socket_close( Socket* socket );
 
 #endif // SOCKET_H

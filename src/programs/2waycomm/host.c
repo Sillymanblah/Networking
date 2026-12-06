@@ -3,24 +3,209 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <threads.h>
 
-bool verify( Socket* socket, const Name* room_name, Name* their_name )
+static const Name system_messenger = "SYSTEM";
+
+bool verify_client( Socket* socket, const Name* room_name, Name* their_name, const Password* password )
 {
 	static const Block verification_block = CLIENT_BLOCK;
 	VerificationHeader ours = { .block = SERVER_BLOCK };
 	VerificationHeader theirs;
 
-	if ( socket_recieve( socket, &theirs, sizeof( theirs ) ) != sizeof( theirs ) ) return false;
+	bool verified = true;
 
-	if ( memcmp( theirs.block, verification_block, sizeof( Block ) ) != 0 ) return false;
+	if ( !verified_receive( socket, &theirs, sizeof( theirs ) ) ) verified = false;
+
+	if ( memcmp( theirs.block, verification_block, sizeof( Block ) ) != 0 ) verified = false;
 
 	memcpy( &( ours.name ), room_name, sizeof( Name ) );
 
-	if ( socket_send( socket, &ours, sizeof( ours ) ) != sizeof( ours ) ) return false;
+	if ( !verified_send( socket, &ours, sizeof( ours ) ) ) verified = false;
 
 	memcpy( &( their_name ), theirs.name, sizeof( Name ) );
 
-	return true;
+	char response = verified ? ( password ? VERIFICATION_PASSWORD_REQUIRED : VERIFICATION_SUCCESS ) : VERIFICATION_FAILED;
+
+	if ( !verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
+
+	if ( verified && password )
+	{
+		Password sent_password;
+		socket_receive( socket, &sent_password, sizeof( Password ) );
+
+		if ( strcmp( sent_password, password ) != 0 ) verified = false;
+
+		response = verified ? VERIFICATION_SUCCESS : VERIFICATION_FAILED;
+
+		if ( !verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
+	}
+
+	return verified;
+}
+
+typedef struct QueuedMessage
+{
+	uint32_t message_length;
+	UserMessage* message;
+} QueuedMessage;
+
+define_named_list( Message, QueuedMessage )
+
+typedef struct Client
+{
+	Name user;
+	Socket* socket;
+} Client;
+
+define_list( Client )
+
+static mtx_t queue_lock;
+static cnd_t awaiter;
+static MessageList message_queue;
+
+static mtx_t client_lock;
+static ClientList clients;
+static volatile bool done = false;
+static FILE* log_file;
+
+void distribute( QueuedMessage message )
+{
+	while ( mtx_lock( &client_lock ) != thrd_success );
+
+	size_t send_size = ( sizeof( UserMessage ) + message.message_length );
+
+	for ( ClientNode* client = clients.head; client != NULL; client = client->next )
+	{
+		if ( !verified_send( client->data.socket, message.message, send_size ) )
+			fprintf( log_file, "Failed to send message to user `%s`: \"%0.*s\"\n", client->data.user, message.message_length, message.message->message );
+	}
+
+	while ( mtx_unlock( &client_lock ) != thrd_success );
+}
+
+int distributor( void* unused )
+{
+	while ( mtx_lock( &queue_lock ) != thrd_success );
+
+	while ( true )
+	{
+		while ( message_queue.count == 0 ) cnd_wait( &awaiter, &queue_lock );
+
+		QueuedMessage* message_ptr = ll_at( &message_queue, 0 );
+		QueuedMessage message = *message_ptr;
+		ll_remove_first( &message_queue );
+
+		while ( mtx_unlock( &queue_lock ) != thrd_success );
+
+		distribute( message );
+		free( message.message );
+
+		while ( mtx_lock( &queue_lock ) != thrd_success );
+	}
+}
+
+void push_message( const Name* user, const Message* message, uint32_t length )
+{
+	QueuedMessage sendable;
+	UserMessage* buffer;
+
+	sendable.message_length = length;
+	sendable.message = buffer = malloc( sizeof( UserMessage ) + length );
+
+	if ( !buffer )
+	{
+		fprintf( log_file, "Host failed to allocate memory to store the message, dropping message: \"%0.*s\".\n", sendable.message_length, message );
+		return;
+	}
+
+	while ( mtx_lock( &queue_lock ) != thrd_success );
+
+	if ( !ll_append_data( &message_queue, &sendable ) )
+	{
+		fprintf( log_file, "Host failed to allocate memory in the message queue to store the message, dropping message: \"%0.*s\".\n", sendable.message_length, message );
+		free( sendable.message );
+		return;
+	}
+
+	cnd_signal( &awaiter );
+
+	memcpy( buffer->user, user, sizeof( Name ) );
+	memcpy( buffer->message, message, length );
+
+	while ( mtx_unlock( &queue_lock ) != thrd_success );
+}
+
+int client_listen( Socket* socket, const Name* user )
+{
+	while ( true )
+	{
+		Message message;
+
+		size_t length = socket_receive( socket, &message, sizeof( Message ) );
+		if ( !length ) return 1;
+
+		push_message( user, &message, length );
+	}
+
+	return 0;
+}
+
+int client_listener( const Client* client )
+{
+	int result = client_listen( client->socket, &( client->user ) );
+
+	/// Unregister the client from the list of listeners.
+	while ( mtx_lock( &client_lock ) != thrd_success );
+
+	socket_close( client->socket );
+
+	for ( ClientNode* client_iter = clients.head; client_iter != NULL; client_iter = client_iter->next )
+	{
+		if ( client == &( client_iter->data ) )
+		{
+			ll_remove_node( &clients, client_iter );
+			break;
+		}
+	}
+
+	while ( mtx_unlock( &client_lock ) != thrd_success );
+
+	return result;
+}
+
+void handle_client( Socket* socket, const Name* user )
+{
+	/// Register the new client to the list of listeners.
+	while ( mtx_lock( &client_lock ) != thrd_success );
+
+	Client client = { .socket = socket };
+	memcpy( &( client.user ), user, sizeof( Name ) );
+
+	if ( !ll_append_data( &clients, &client ) )
+	{
+		fprintf( log_file, "Failed to add the user `%s` to the list of clients due to a memory shortage.", user );
+		socket_close( socket );
+		return;
+	}
+
+	/// Note: This is safe because the nodes are stable even if the list isn't, but we have to grab it now while we know where it is.
+	const Client* client_ptr = &( clients.tail->data );
+
+	while ( mtx_unlock( &client_lock ) != thrd_success );
+
+	/// Send a notification of a new user in chat.
+	Message new_user_message; 
+
+	size_t length = sprintf( new_user_message, "The user \"%s\" has joined the chat!", user );
+
+	push_message( &system_messenger, &new_user_message, length );
+
+	/// Start the listener in a thread.
+	thrd_t client_thread;
+
+	/// Note: This is also safe, because the data will only be torn down by that thread's end of life.
+	thrd_create( &client_thread, client_listener, client_ptr );
 }
 
 Result host( const char* port_str, const Name* name, const Password* password )
@@ -38,31 +223,67 @@ Result host( const char* port_str, const Name* name, const Password* password )
 
 	if ( !socket_bind( socket, &address ) )
 	{
+		puts( "Unable to bind to an address with that port." );
 		socket_close( socket );
 		return ResultFailure;
 	}
 
 	if ( !socket_listen( socket, 3 ) )
 	{
+		puts( "Failed to listen on the bound socket." );
 		socket_close( socket );
 		return ResultFailure;
 	}
 
-	bool done = false;
+	if ( mtx_init( &queue_lock, mtx_plain ) != thrd_success )
+	{
+		puts( "Failed to initialize locks for message queue." );
+		socket_close( socket );
+		return ResultFailure;
+	}
+
+	if ( mtx_init( &client_lock, mtx_plain ) != thrd_success )
+	{
+		mtx_destroy( &queue_lock );
+		puts( "Failed to initialize locks for message queue." );
+		socket_close( socket );
+		return ResultFailure;
+	}
+
+	switch ( cnd_init( &awaiter ) )
+	{
+		case thrd_nomem:
+			puts( "Failed to initialize awaiter for message queue due to a memory shortage." );
+			mtx_destroy( &queue_lock );
+			mtx_destroy( &client_lock );
+			socket_close( socket );
+			return ResultOutOfMemory;
+
+		case thrd_success:
+			break;
+
+		default:
+			puts( "Failed to initialize awaiter for message queue." );
+			mtx_destroy( &queue_lock );
+			mtx_destroy( &client_lock );
+			socket_close( socket );
+			return ResultFailure;
+	}
+
+
 
 	while ( !done )
 	{
 		Socket* client = socket_accept( socket );
 
-		Name connected_name;
-		if ( verify( client, name, &connected_name ) ) handle_communication( client );
+		Name user;
+		if ( verify_client( client, name, &user, password ) ) handle_client( client, &user );
 		else socket_close( client );
-		socket_close( client );
-
-		printf( "Would you like to leave open the host to let another connection in ('y'/'n')?\n" );
-		done = getchar() == 'y';
 	}
 
+	mtx_destroy( &queue_lock );
+	mtx_destroy( &client_lock );
+	cnd_destroy( &awaiter );
 	socket_close( socket );
 	return ResultSuccess;
 }

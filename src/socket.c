@@ -286,7 +286,7 @@ size_t socket_send( Socket* socket, const void* buffer, size_t bytes )
 	return bytes - remaining;
 }
 
-size_t socket_recieve( Socket* socket, void* buffer, size_t bytes )
+size_t socket_receive( Socket* socket, void* buffer, size_t bytes )
 {
 	size_t size_block;
 	if ( recv( socket->os_socket, (char*)( &size_block ), sizeof( size_t ), MY_FLAGS ) != sizeof( size_t ) ) return 0;

@@ -9,29 +9,35 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#define define_list( type ) \
-typedef struct type##Node type##Node; \
+#ifdef __INTELLISENSE__
+#define typeof( arg ) void
+#endif
+
+#define define_named_list( name, type ) \
+typedef struct name##Node name##Node; \
  \
-struct type##Node \
+struct name##Node \
 { \
-	type##Node* const next; \
-	type##Node* const previous; \
+	name##Node* const next; \
+	name##Node* const previous; \
 	type data; \
 }; \
  \
-typedef struct type##List \
+typedef struct name##List \
 { \
-	type##Node* const head; \
-	type##Node* const tail; \
+	name##Node* const head; \
+	name##Node* const tail; \
 	const size_t count; \
-} type##List; \
+} name##List; \
  \
-typedef struct type##ListIterator \
+typedef struct name##ListIterator \
 { \
-	type##List* const list; \
-	type##Node* const current; \
+	name##List* const list; \
+	name##Node* const current; \
 	const size_t index; \
-} type##ListIterator;
+} name##ListIterator;
+
+#define define_list( type ) define_named_list( type, type )
 
 typedef struct Node Node;
 typedef struct List List;

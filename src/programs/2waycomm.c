@@ -188,7 +188,8 @@ void usage( const char* executable, CommandType command )
 			printf( "host [<flags ...>]\"\n\n" );
 			puts( "Opens a host session for the communcation on this device for another device to \"connect\" to." );
 			puts( "Flags:" );
-			print_arg_help( "--name,-n", (String)assign_string( "Sets the name of the server's room. If not specified, you will be prompted to type in a name." ) );
+			print_arg_help( "--name,-n", (String)assign_string( "Sets your user name. If not specified, you will be prompted to type in a name." ) );
+			print_arg_help( "--room,-r", (String)assign_string( "Sets the name of the server's room. If not specified, you will be prompted to type in a name." ) );
 			print_arg_help( "--port,-p", (String)assign_string( "Selects the port to bind to. If not specified, the default port (" DEFAULT_PORT_STRING ") will be used." ) );
 			print_arg_help( "--password", (String)assign_string( "Specifies the password clients must use to connect. If none is specified, clients can connect without a password." ) );
 			// print_arg_help( "--external,-e", "Specifies to bind only to the device's external address." );

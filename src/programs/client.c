@@ -15,7 +15,7 @@ int main()
 
 	socket_send( socket, buffer, sizeof( buffer ) );
 
-	socket_recieve( socket, buffer, sizeof( buffer ) );
+	socket_receive( socket, buffer, sizeof( buffer ) );
 
 	printf( "Recieved from the server: \"%s\"\n", buffer );
 
