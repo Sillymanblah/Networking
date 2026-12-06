@@ -1,3 +1,5 @@
+add_subdirectory( console )
+
 add_library( Networking
 	STATIC
 	socket.c
