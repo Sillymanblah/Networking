@@ -208,15 +208,25 @@ void handle_client( Socket* socket, const Name* user )
 	thrd_create( &client_thread, client_listener, client_ptr );
 }
 
-Result host( const char* port_str, const Name* name, const Password* password )
+Result host( const char* port_str, const char* room, const char* name, const char* password )
 {
-	char* end;
-	uint64_t port = strtol( port_str, &end, 10 );
-	if ( *end != '\0' || port > USHRT_MAX )
+	Name room_name;
+	Name user_name;
+	Password required_password;
+	uint64_t port;
+	size_t length;
+
+	if ( port )
 	{
-		puts( "Invalid port provided to \"host\"" );
-		return ResultBadArg;
+		char* end;
+		uint64_t port = strtol( port_str, &end, 10 );
+		if ( *end != '\0' || port > USHRT_MAX )
+		{
+			puts( "Invalid port provided to \"host\"" );
+			return ResultBadArg;
+		}
 	}
+	else port = DEFAULT_PORT;
 
 	Socket* socket = get_socket();
 	SocketAddress address = MAKE_ADDRESS( 0, 0, 0, 0, (uint16_t)port );
@@ -270,16 +280,29 @@ Result host( const char* port_str, const Name* name, const Password* password )
 			return ResultFailure;
 	}
 
-
+	thrd_t distro_thread;
+	if ( thrd_create( &distro_thread, distributor, NULL ) != thrd_success ) 
+	{
+		puts( "Failed to start the distributor thread." );
+		mtx_destroy( &queue_lock );
+		mtx_destroy( &client_lock );
+		socket_close( socket );
+		return ResultFailure;
+	}
 
 	while ( !done )
 	{
 		Socket* client = socket_accept( socket );
+		if ( !client ) continue;
 
 		Name user;
-		if ( verify_client( client, name, &user, password ) ) handle_client( client, &user );
+		if ( verify_client( client, room_name, &user, required_password ) ) handle_client( client, &user );
 		else socket_close( client );
 	}
+
+	puts( "Awaiting distributor thread shutdown..." );
+	if ( thrd_join( distro_thread, NULL ) != thrd_success )
+		puts( "Failed to join thread of execution... Stray thread may still be running in the background!" );
 
 	mtx_destroy( &queue_lock );
 	mtx_destroy( &client_lock );

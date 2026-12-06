@@ -1,5 +1,5 @@
-#include "host.h"
-#include "client.h"
+#include "2waycomm/host.h"
+#include "2waycomm/client.h"
 
 #include <string.h>
 #include <ctype.h>
@@ -8,8 +8,6 @@
 
 #define STRINGIFY( value ) #value
 #define TO_STRING( macro ) STRINGIFY( macro )
-#define DEFAULT_PORT 17595
-#define DEFAULT_PORT_STRING TO_STRING( DEFAULT_PORT )
 
 typedef enum Return
 {

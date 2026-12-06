@@ -3,8 +3,7 @@
 #define CLIENT_H
 
 #include "result.h"
-#include "shared.h"
 
-Result client( const char* host, const char* port, const Name* name, const Password* password );
+Result client( const char* host, const char* port, const char* name, const char* password );
 
 #endif // CLIENT_H

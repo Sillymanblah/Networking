@@ -3,13 +3,13 @@
 
 #include <string.h>
 
-bool verify_server( Socket* socket, const Name* name, Name* their_name, const Password* password )
+bool verify_server( Socket* socket, const Name* user, Name* their_name, const Password* password )
 {
 	Block verification_block = SERVER_BLOCK;
 	VerificationHeader ours = { .block = CLIENT_BLOCK };
 	VerificationHeader theirs;
 
-	memcpy( &( ours.name ), name, sizeof( Name ) );
+	memcpy( &( ours.name ), user, sizeof( Name ) );
 
 	if ( !verified_send( socket, &ours, sizeof( ours ) ) ) return false;
 
@@ -52,7 +52,7 @@ void handle_communication( Socket* socket, const Name* room )
 
 }
 
-Result client( const char* host, const char* port, const Name* name, const Password* password )
+Result client( const char* host, const char* port, const char* name, const char* password )
 {
 	Socket* socket = get_socket();
 
