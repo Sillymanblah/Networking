@@ -1,5 +1,6 @@
 #include "host.h"
 #include "shared.h"
+#include "default.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +35,7 @@ bool verify_client( Socket* socket, const Name* room_name, Name* their_name, con
 		Password sent_password;
 		socket_receive( socket, &sent_password, sizeof( Password ) );
 
-		if ( strcmp( sent_password, password ) != 0 ) verified = false;
+		if ( strcmp( sent_password, *password ) != 0 ) verified = false;
 
 		response = verified ? VERIFICATION_SUCCESS : VERIFICATION_FAILED;
 
@@ -190,7 +191,7 @@ void handle_client( Socket* socket, const Name* user )
 	}
 
 	/// Note: This is safe because the nodes are stable even if the list isn't, but we have to grab it now while we know where it is.
-	const Client* client_ptr = &( clients.tail->data );
+	Client* client_ptr = &( clients.tail->data );
 
 	while ( mtx_unlock( &client_lock ) != thrd_success );
 
@@ -212,11 +213,23 @@ Result host( const char* port_str, const char* room, const char* name, const cha
 {
 	Name room_name;
 	Name user_name;
-	Password required_password;
+	Password server_password;
 	uint64_t port;
 	size_t length;
 
-	if ( port )
+	if ( !get_name( "username", &user_name, name ) )
+	{
+		puts( "No name given for the user, cancelling..." );
+		return ResultBadArg;
+	}
+
+	if ( !get_name( "room name", &room_name, room ) )
+	{
+		puts( "No name given for the room, cancelling..." );
+		return ResultBadArg;
+	}
+
+	if ( port_str )
 	{
 		char* end;
 		uint64_t port = strtol( port_str, &end, 10 );
@@ -296,7 +309,7 @@ Result host( const char* port_str, const char* room, const char* name, const cha
 		if ( !client ) continue;
 
 		Name user;
-		if ( verify_client( client, room_name, &user, required_password ) ) handle_client( client, &user );
+		if ( verify_client( client, &room_name, &user, copy_password( &server_password, password ) ) ) handle_client( client, &user );
 		else socket_close( client );
 	}
 

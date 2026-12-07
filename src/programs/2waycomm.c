@@ -1,13 +1,11 @@
 #include "2waycomm/host.h"
 #include "2waycomm/client.h"
+#include "2waycomm/default.h"
 
 #include <string.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <malloc.h>
-
-#define STRINGIFY( value ) #value
-#define TO_STRING( macro ) STRINGIFY( macro )
 
 typedef enum Return
 {

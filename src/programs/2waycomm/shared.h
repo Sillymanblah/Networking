@@ -52,14 +52,9 @@ typedef struct UserMessage
 void encrypt( Key* key, void* buffer, size_t length );
 void decrypt( Key* key, void* buffer, size_t length );
 
-bool verified_send( Socket* socket, const void* buffer, size_t bytes )
-{
-	return socket_send( socket, buffer, bytes ) == bytes;
-}
-
-bool verified_receive( Socket* socket, void* buffer, size_t bytes )
-{
-	return socket_receive( socket, buffer, bytes ) == bytes;
-}
+bool verified_send( Socket* socket, const void* buffer, size_t bytes );
+bool verified_receive( Socket* socket, void* buffer, size_t bytes );
+bool get_name( const char* descriptor, Name* name, const char* optional_arg );
+Password* copy_password( Password* password, const char* password_cstr );
 
 #endif // SHARED_H

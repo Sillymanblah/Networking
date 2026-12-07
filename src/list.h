@@ -9,8 +9,10 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-#ifdef __INTELLISENSE__
+#if defined( __INTELLISENSE__ )
 #define typeof( arg ) void
+#elif __STDC_VERSION__ < 202311L
+#error Invalid C compiler, list.h requires typeof and C23 is when it was introduced.
 #endif
 
 #define define_named_list( name, type ) \
