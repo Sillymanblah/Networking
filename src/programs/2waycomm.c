@@ -195,7 +195,7 @@ void usage( const char* executable, CommandType command )
 		case CommandConnect:
 		{
 			printf( "connect [<flags ...>]\"\n\n" );
-			puts( "Opens a host session for the communcation on this device for another device to \"connect\" to." );
+			puts( "Connects to another host session at the given address with the given username." );
 			puts( "Flags:" );
 			print_arg_help( "--name,-n", (String)assign_string( "Sets your user name. If not specified, you will be prompted to type in a name." ) );
 			print_arg_help( "--server,-s,", (String)assign_string( "Specifies the server address to connect to. If not specified you will be prompted to input one." ) );
