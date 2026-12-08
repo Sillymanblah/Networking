@@ -51,8 +51,10 @@
 			"args":
 			[
 				"connect",
-				"-s",
-				"localhost",
+				"-s=localhost",
+				"-p=", "1001",
+				"-n", "Silly2",
+				"--password", "\"Example of how it's done\""
 			],
 			"preLaunchTask": "CMake: build",
 			"console": "externalTerminal"
@@ -66,6 +68,10 @@
 			"args":
 			[
 				"host",
+				"-r=Test_Server",
+				"-p=", "1001",
+				"-n", "Silly",
+				"--password", "\"Example of how it's done\""
 			],
 			"preLaunchTask": "CMake: build",
 			"console": "externalTerminal"
