@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <malloc.h>
+#include <stdbool.h>
 
 typedef enum Return
 {
@@ -13,9 +14,10 @@ typedef enum Return
 	ReturnInvalidArg = -1,
 	ReturnUnimplemented = -2,
 	ReturnOutOfMemory = -3,
-	ReturnArgTooLarge = -4,
+	ReturnInputError = -4,
 	ReturnRequestedExit = -5,
 	ReturnUnknownArg = -6,
+	ReturnDuplicateArg = -7,
 } Return;
 
 typedef enum CommandType
@@ -213,6 +215,27 @@ void usage( const char* executable, CommandType command )
 	}
 }
 
+bool set_arg( const char** out, const char* flag_arg, size_t flag_len, const char* arg )
+{
+	if ( *out )
+	{
+		printf( "Duplicate flag found for \"%0.*s\"\n", (int)flag_len, flag_arg );
+		return false;
+	}
+
+	*out = arg;
+
+	return true;
+}
+
+bool get_arg( const char** out, const char* flag_arg, const char* flag, size_t flag_len, const char* arg )
+{
+	if ( strncmp( flag_arg + 2, flag, flag_len ) != 0 )
+		return true;
+
+	return set_arg( out, flag_arg, flag_len, arg );
+}
+
 Return cli_handler( const char* progname, int argc, const char* argv[] )
 {
 	#define prog_usage( command ) usage( progname, command )
@@ -245,15 +268,206 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 			return value;
 		}
 
-		// case CommandHost:
-		// {
-		// 	host();
-		// }
+		case CommandHost:
+		{
+			char* port_str = NULL;
+			char* room_name = NULL;
+			char* user_name = NULL;
+			char* password = NULL;
 
-		// case CommandConnect:
-		// {
-		// 	client();
-		// }
+			for ( size_t arg_index = 1; arg_index < argc; ++ arg_index )
+			{
+				const char* arg = argv[ arg_index ];
+
+				if ( arg[ 0 ] != '-' )
+				{
+					printf( "Invalid arg passed to command: \"%s\"", arg );
+					puts( "The \"host\" command only takes args via flags." );
+					prog_usage( CommandHost );
+					return ReturnInvalidArg;
+				}
+
+				if ( arg[ 1 ] == '-' )
+				{
+					const char* start = arg + 2;
+					const char* end = strchr( start, '=' );
+					size_t length = end ? end - start : strlen( start );
+					const char* next = end && *( ++end ) != '\0' ? end : argv[ ++arg_index ];
+
+					switch ( length )
+					{
+						case 4:
+						{
+							if ( !get_arg( &port_str, arg, "port", 4, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+							if ( !get_arg( &room_name, arg, "room", 4, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+							if ( !get_arg( &user_name, arg, "name", 4, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 8:
+						{
+							if ( !get_arg( &password, arg, "password", 8, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+					}
+				}
+				else if ( arg[ 2 ] != '\0' && arg[ 2 ] != '=' )
+				{
+					printf( "Invalid arg passed to command: \"%s\"", arg );
+					puts( "A shorthand flag must be in the form: \"-{c}\"." );
+					prog_usage( CommandHost );
+					return ReturnInvalidArg;
+				}
+				else
+				{
+					const char* next = arg[ 2 ] == '=' && arg[ 3 ] != '\0' ? arg + 3 : argv[ ++arg_index ];
+					switch ( arg[ 1 ] )
+					{
+						case 'p':
+						{
+							if ( !set_arg( &port_str, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 'r':
+						{
+							if ( !set_arg( &room_name, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 'n':
+						{
+							if ( !set_arg( &user_name, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+					}
+				}
+			}
+
+			host( port_str, room_name, user_name, password );
+		}
+
+		case CommandConnect:
+		{
+			char* port_str = NULL;
+			char* server = NULL;
+			char* user_name = NULL;
+			char* password = NULL;
+
+			for ( size_t arg_index = 1; arg_index < argc; ++ arg_index )
+			{
+				const char* arg = argv[ arg_index ];
+
+				if ( arg[ 0 ] != '-' )
+				{
+					printf( "Invalid arg passed to command: \"%s\"", arg );
+					puts( "The \"host\" command only takes args via flags." );
+					prog_usage( CommandHost );
+					return ReturnInvalidArg;
+				}
+
+				if ( arg[ 1 ] == '-' )
+				{
+					const char* start = arg + 2;
+					const char* end = strchr( start, '=' );
+					size_t length = end ? end - start : strlen( start );
+					const char* next = end && *( ++end ) != '\0' ? end : argv[ ++arg_index ];
+
+					switch ( length )
+					{
+						case 4:
+						{
+							if ( !get_arg( &port_str, arg, "port", 4, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+							if ( !get_arg( &user_name, arg, "name", 4, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 6:
+						{
+							if ( !get_arg( &server, arg, "server", 6, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 8:
+						{
+							if ( !get_arg( &password, arg, "password", 8, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+					}
+				}
+				else if ( arg[ 2 ] != '\0' && arg[ 2 ] != '=' )
+				{
+					printf( "Invalid arg passed to command: \"%s\"", arg );
+					puts( "A shorthand flag must be in the form: \"-{c}\"." );
+					prog_usage( CommandHost );
+					return ReturnInvalidArg;
+				}
+				else
+				{
+					const char* next = arg[ 2 ] == '=' && arg[ 3 ] != '\0' ? arg + 3 : argv[ ++arg_index ];
+					switch ( arg[ 1 ] )
+					{
+						case 'p':
+						{
+							if ( !set_arg( &port_str, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 's':
+						{
+							if ( !set_arg( &server, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+						case 'n':
+						{
+							if ( !set_arg( &user_name, arg, 2, next ) )
+							{
+								prog_usage( CommandHost );
+								return ReturnDuplicateArg;
+							}
+						}
+					}
+				}
+			}
+
+			client( server, port_str, user_name, password );
+		}
 
 		case CommandExit:
 		{
@@ -296,80 +510,197 @@ void do_cleanup_command_line( int count, char** args )
 	free( args );
 }
 
+bool expand_arg( char** arg, size_t* length, const char* start, size_t count )
+{
+	size_t new_length = *length + count;
+	char* arg_buffer = ( *arg ) ? realloc( *arg, new_length + 1 ) : malloc( new_length + 1 );
+	if ( !arg_buffer )
+	{
+		free( *arg );
+		return false;
+	}
+
+	memcpy( arg_buffer + *length, start, count );
+	arg_buffer[ new_length ] = '\0';
+
+	*arg = arg_buffer;
+	*length = new_length;
+	return true;
+}
+
 CommandLine get_command_line()
 {
-	char buffer[ 100 ];
+	size_t length = 0;
+	size_t buff_size = 100;
+	char* line = malloc( buff_size );
+	if ( !line )
+		return (CommandLine) COMMAND_LINE_ERROR( ReturnOutOfMemory );
 
 	printf( "> " );
+
+	char* current = line;
+	do
+	{
+		if ( !fgets( current, (int)( buff_size - length ), stdin ) )
+			return (CommandLine) COMMAND_LINE_ERROR( ReturnInputError );
+
+		size_t read = strlen( current );
+		length += read;
+		current += length;
+
+		if ( buff_size == length + 1 )
+		{
+			buff_size += 100;
+			char* new_buffer = realloc( line, buff_size );
+			if ( !new_buffer )
+			{
+				/// Clear the line.
+				gets_s( current, 1 );
+				free( line );
+				return (CommandLine) COMMAND_LINE_ERROR( ReturnOutOfMemory );
+			}
+			line = new_buffer;
+		}
+	}
+	while ( *( current - 1 ) != '\n' );
 
 	int count = 0;
 	int capacity = 4;
 	char** args = calloc( capacity, sizeof( *args ) );
-
-	char* fill_start = buffer;
-	while ( fill_start )
+	if ( !args )
 	{
-		buffer[ sizeof( buffer ) - 1 ] = '\1';
-		fgets( fill_start, sizeof( buffer ), stdin );
-
-		char* current = fill_start;
-		char* start = buffer;
-		char* end = buffer + sizeof( buffer );
-		while ( current < end )
-		{
-			char value = *current;
-
-			if ( isspace( value ) )
-			{
-				ptrdiff_t length = current - start;
-				if ( length )
-				{
-					if ( count == capacity )
-					{
-						char** new_args = realloc( args, ( capacity *= 2 ) * sizeof( *args ) );
-						if ( !new_args )
-						{
-							do_cleanup_command_line( count, args );
-							return (CommandLine)COMMAND_LINE_ERROR( ReturnOutOfMemory );
-						}
-
-						args = new_args;
-					}
-
-					*current = '\0';
-					char* new_arg = strdup( start );
-					if ( !new_arg )
-					{
-						do_cleanup_command_line( count, args );
-						return (CommandLine)COMMAND_LINE_ERROR( ReturnOutOfMemory );
-					}
-
-					args[ count++ ] = new_arg;
-				}
-
-				if ( value == '\n' )
-				{
-					current = end - 1;
-					fill_start = NULL;
-				}
-
-				start = current + 1;
-			}
-
-			++current;
-		}
-
-		if ( start != end )
-		{
-			if ( start == buffer ) return (CommandLine)COMMAND_LINE_ERROR( ReturnArgTooLarge );
-
-			ptrdiff_t count = end - start;
-			memmove( buffer, start, count );
-			fill_start = buffer + count;
-		}
+		free( line );
+		return (CommandLine) COMMAND_LINE_ERROR( ReturnOutOfMemory );
 	}
 
-	return (CommandLine)COMMAND_LINE( count, args );
+	char* arg = NULL;
+	size_t arg_length = 0;
+
+	bool expand = false;
+	bool arg_ready = false;
+	bool quoted = false;
+	bool escaped = false;
+	const char* start = line;
+	char* iter = line;
+	const char* const end = line + length;
+	while ( iter < end )
+	{
+		if ( escaped )
+		{
+			switch ( *iter )
+			{
+				case 'b':  arg[ arg_length - 1 ] = '\b'; break;
+				case 'a':  arg[ arg_length - 1 ] = '\a'; break;
+				case 'f':  arg[ arg_length - 1 ] = '\f'; break;
+				case 'n':  arg[ arg_length - 1 ] = '\n'; break;
+				case 'r':  arg[ arg_length - 1 ] = '\r'; break;
+				case 't':  arg[ arg_length - 1 ] = '\t'; break;
+				case 'v':  arg[ arg_length - 1 ] = '\v'; break;
+				case '\\': arg[ arg_length - 1 ] = '\\'; break;
+				case '\'': arg[ arg_length - 1 ] = '\''; break;
+				case '"':  arg[ arg_length - 1 ] = '\"'; break;
+				case '?':  arg[ arg_length - 1 ] = '\?'; break;
+
+				case '0':
+				{
+					free( line );
+					do_cleanup_command_line( count, args );
+					puts( "The null character escape sequence (\"\\0\") is not supported on the command line due to undesirable side-effects." );
+					return (CommandLine) COMMAND_LINE_ERROR( ReturnInvalidArg );
+				}
+
+				default:
+				{
+					free( line );
+					do_cleanup_command_line( count, args );
+					printf( "Unrecognized escape character sequence: \"\\%c\"", *iter );
+					return (CommandLine) COMMAND_LINE_ERROR( ReturnInvalidArg );
+				}
+			}
+
+			start = iter + 1;
+			escaped = false;
+		}
+		else
+		{
+			switch ( *iter )
+			{
+				case '"':
+				{
+					quoted = !quoted;
+					expand = true;
+					arg_ready = true;
+
+					break;
+				}
+
+				case '\\':
+				{
+					expand = true;
+					escaped = true;
+
+					break;
+				}
+
+				case ' ':
+				case '\n':
+				case '\t':
+				case '\v':
+				case '\r':
+				{
+					if ( !quoted )
+					{
+						expand = true;
+						arg_ready = true;
+					}
+
+					break;
+				}
+			}
+		}
+
+		if ( expand )
+		{
+			size_t expand_len = iter - start + escaped;
+			if ( expand_len && !expand_arg( &arg, &arg_length, start, expand_len ) )
+			{
+				free( line );
+				do_cleanup_command_line( count, args );
+				return (CommandLine) COMMAND_LINE_ERROR( ReturnOutOfMemory );
+			}
+
+			start = iter + 1;
+			expand = false;
+		}
+
+		if ( arg_ready )
+		{
+			if ( arg )
+			{
+				if ( count == capacity )
+				{
+					char** new_args = realloc( args, capacity *= 2 );
+					if ( !new_args )
+					{
+						do_cleanup_command_line( count, args );
+						free( line );
+						return (CommandLine) COMMAND_LINE_ERROR( ReturnOutOfMemory );
+					}
+				}
+
+				args[ count++ ] = arg;
+				arg = NULL;
+				arg_length = 0;
+			}
+
+			arg_ready = false;
+		}
+
+		++iter;
+	}
+
+	free( line );
+	return (CommandLine) COMMAND_LINE( count, args );
 }
 
 cleanup_command_line( CommandLine cl )
@@ -393,9 +724,9 @@ Return session()
 				return ReturnOutOfMemory;
 			}
 
-			case ReturnArgTooLarge:
+			case ReturnInputError:
 			{
-				puts( "A command line arg passed in was larger than the max size the buffer can handle." );
+				puts( "Ran into trouble when trying to parse the command due to an error with the input stream." );
 				continue;
 			}
 		}

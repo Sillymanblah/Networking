@@ -146,7 +146,7 @@ int client_listen( Socket* socket, const Name* user )
 		size_t length = socket_receive( socket, &message, sizeof( Message ) );
 		if ( !length ) return 1;
 
-		push_message( user, &message, length );
+		push_message( user, &message, (uint32_t) length );
 	}
 
 	return 0;
@@ -200,7 +200,7 @@ void handle_client( Socket* socket, const Name* user )
 
 	size_t length = sprintf( new_user_message, "The user \"%s\" has joined the chat!", user );
 
-	push_message( &system_messenger, &new_user_message, length );
+	push_message( &system_messenger, &new_user_message, (uint32_t) length );
 
 	/// Start the listener in a thread.
 	thrd_t client_thread;
@@ -214,8 +214,7 @@ Result host( const char* port_str, const char* room, const char* name, const cha
 	Name room_name;
 	Name user_name;
 	Password server_password;
-	uint64_t port;
-	size_t length;
+	uint16_t port;
 
 	if ( !get_name( "username", &user_name, name ) )
 	{
@@ -232,12 +231,14 @@ Result host( const char* port_str, const char* room, const char* name, const cha
 	if ( port_str )
 	{
 		char* end;
-		uint64_t port = strtol( port_str, &end, 10 );
-		if ( *end != '\0' || port > USHRT_MAX )
+		uint64_t port_store = strtol( port_str, &end, 10 );
+		if ( *end != '\0' || port_store > USHRT_MAX )
 		{
 			puts( "Invalid port provided to \"host\"" );
 			return ResultBadArg;
 		}
+
+		port = (uint16_t) port_store;
 	}
 	else port = DEFAULT_PORT;
 

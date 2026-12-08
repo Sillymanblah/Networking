@@ -14,7 +14,7 @@ void xor_block( Key key, void* buffer, size_t length )
 	{
 		ptrdiff_t rollover = 0x08 - offset;
 
-		for ( size_t index = 0; index < rollover; ++index )
+		for ( ptrdiff_t index = 0; index < rollover; ++index )
 			iter[ index ] ^= key.raw[ index ];
 
 		memcpy( local_key.raw, key.raw + rollover, offset ); 
