@@ -37,7 +37,7 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 			password = &typed_password;
 		}
 
-		if ( !verified_send( socket, password, strlen( *password ) ) ) return false;
+		if ( !verified_send( socket, password, strlen( *password ) + 1 ) ) return false;
 
 		if ( !verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
 	}
