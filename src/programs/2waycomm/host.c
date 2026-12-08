@@ -70,6 +70,23 @@ static ClientList clients;
 static volatile bool done = false;
 static FILE* log_file;
 
+void host_log( const char* format, ... )
+{
+	va_list args;
+	va_start( args, format );
+
+	struct tm current_time;
+	time_t now = time( NULL );
+	localtime_s( &current_time, &now );
+
+	fprintf( log_file, "[%4.4d-%2.2d-%2.2d %2.2d:%2.2d:%2.2d] ", current_time.tm_year + 1900, current_time.tm_mon + 1, current_time.tm_mday, current_time.tm_hour, current_time.tm_min, current_time.tm_sec );
+	vfprintf( log_file, format, args );
+	fputc( '\n', log_file );
+	fflush( log_file );
+
+	va_end( args );
+}
+
 void distribute( QueuedMessage message )
 {
 	while ( mtx_lock( &client_lock ) != thrd_success );
@@ -79,7 +96,7 @@ void distribute( QueuedMessage message )
 	for ( ClientNode* client = clients.head; client != NULL; client = client->next )
 	{
 		if ( !verified_send( client->data.socket, message.message, send_size ) )
-			fprintf( log_file, "Failed to send message to user `%s`: \"%0.*s\"\n", client->data.user, message.message_length, message.message->message );
+			host_log( "Failed to send message to user `%s`: \"%0.*s\"", client->data.user, message.message_length, message.message->message );
 	}
 
 	while ( mtx_unlock( &client_lock ) != thrd_success );
@@ -116,7 +133,7 @@ void push_message( const Name* user, const Message* message, uint32_t length )
 
 	if ( !buffer )
 	{
-		fprintf( log_file, "Host failed to allocate memory to store the message, dropping message: \"%0.*s\".\n", sendable.message_length, message );
+		host_log( "Host failed to allocate memory to store the message, dropping message: \"%0.*s\".", sendable.message_length, message );
 		return;
 	}
 
@@ -124,7 +141,7 @@ void push_message( const Name* user, const Message* message, uint32_t length )
 
 	if ( !ll_append_data( &message_queue, &sendable ) )
 	{
-		fprintf( log_file, "Host failed to allocate memory in the message queue to store the message, dropping message: \"%0.*s\".\n", sendable.message_length, message );
+		host_log( "Host failed to allocate memory in the message queue to store the message, dropping message: \"%0.*s\".", sendable.message_length, message );
 		free( sendable.message );
 		return;
 	}
@@ -185,7 +202,7 @@ void handle_client( Socket* socket, const Name* user )
 
 	if ( !ll_append_data( &clients, &client ) )
 	{
-		fprintf( log_file, "Failed to add the user `%s` to the list of clients due to a memory shortage.", user );
+		host_log( "Failed to add the user `%s` to the list of clients due to a memory shortage.", user );
 		socket_close( socket );
 		return;
 	}
@@ -292,6 +309,16 @@ Result host( const char* port_str, const char* room, const char* name, const cha
 			mtx_destroy( &client_lock );
 			socket_close( socket );
 			return ResultFailure;
+	}
+
+	log_file = fopen( "host.log", "a" );
+	if ( !log_file )
+	{
+		puts( "Failed to start the distributor thread." );
+		mtx_destroy( &queue_lock );
+		mtx_destroy( &client_lock );
+		socket_close( socket );
+		return ResultFailure;
 	}
 
 	thrd_t distro_thread;
