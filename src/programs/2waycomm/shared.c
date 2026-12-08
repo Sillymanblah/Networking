@@ -77,7 +77,12 @@ static inline bool accept_name( Name* output, const char* name, size_t length )
 		}
 	}
 
-	if ( count == length ) return true;
+	if ( count == length )
+	{
+		memcpy( *output, name, count );
+		( *output )[ count ] = '\0';
+		return true;
+	}
 
 	while ( true )
 	{
