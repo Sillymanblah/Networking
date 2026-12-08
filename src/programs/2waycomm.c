@@ -18,6 +18,7 @@ typedef enum Return
 	ReturnRequestedExit = -5,
 	ReturnUnknownArg = -6,
 	ReturnDuplicateArg = -7,
+	ReturnFailure = -8,
 } Return;
 
 typedef enum CommandType
@@ -236,6 +237,18 @@ bool get_arg( const char** out, const char* flag_arg, const char* flag, size_t f
 	return set_arg( out, flag_arg, flag_len, arg );
 }
 
+Return result_to_return( Result result )
+{
+	switch ( result )
+	{
+		case ResultBadArg: return ReturnInvalidArg;
+		case ResultOutOfMemory: return ReturnOutOfMemory;
+		case ResultSuccess: return ReturnSuccess;
+		case ResultFailure: return ReturnFailure;
+		default: return ReturnFailure;
+	}
+}
+
 Return cli_handler( const char* progname, int argc, const char* argv[] )
 {
 	#define prog_usage( command ) usage( progname, command )
@@ -313,6 +326,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 8:
 						{
@@ -321,6 +336,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 					}
 				}
@@ -343,6 +360,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 'r':
 						{
@@ -351,6 +370,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 'n':
 						{
@@ -359,12 +380,14 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 					}
 				}
 			}
 
-			host( port_str, room_name, user_name, password );
+			return result_to_return( host( port_str, room_name, user_name, password ) );
 		}
 
 		case CommandConnect:
@@ -407,6 +430,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 6:
 						{
@@ -415,6 +440,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 8:
 						{
@@ -423,6 +450,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 					}
 				}
@@ -445,6 +474,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 's':
 						{
@@ -453,6 +484,8 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 						case 'n':
 						{
@@ -461,12 +494,14 @@ Return cli_handler( const char* progname, int argc, const char* argv[] )
 								prog_usage( CommandHost );
 								return ReturnDuplicateArg;
 							}
+
+							break;
 						}
 					}
 				}
 			}
 
-			client( server, port_str, user_name, password );
+			return result_to_return( client( server, port_str, user_name, password ) );
 		}
 
 		case CommandExit:
@@ -566,7 +601,7 @@ CommandLine get_command_line()
 
 	int count = 0;
 	int capacity = 4;
-	char** args = calloc( capacity, sizeof( *args ) );
+	char** args = calloc( capacity, sizeof( char* ) );
 	if ( !args )
 	{
 		free( line );
@@ -679,7 +714,7 @@ CommandLine get_command_line()
 			{
 				if ( count == capacity )
 				{
-					char** new_args = realloc( args, capacity *= 2 );
+					char** new_args = realloc( args, ( capacity *= 2 ) * sizeof( char* ) );
 					if ( !new_args )
 					{
 						do_cleanup_command_line( count, args );
