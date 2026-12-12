@@ -108,7 +108,6 @@ static inline bool accept_name( Name* output, const char* name, size_t length )
 	}
 }
 
-
 static inline bool prompt_name( const char* descriptor, Name* name )
 {
 	char buffer[ 35 ];

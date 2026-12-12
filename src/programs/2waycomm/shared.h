@@ -36,8 +36,7 @@ typedef struct VerificationHeader
 #define VERIFICATION_FAILED 'F'
 #define VERIFICATION_PASSWORD_REQUIRED 'P'
 
-#define MAX_MESSAGE_LENGTH 500
-typedef char Message[ MAX_MESSAGE_LENGTH ];
+#define MAX_MESSAGE_LENGTH 100000
 
 typedef struct UserMessage
 {
@@ -52,8 +51,6 @@ typedef struct UserMessage
 void encrypt( Key* key, void* buffer, size_t length );
 void decrypt( Key* key, void* buffer, size_t length );
 
-bool verified_send( Socket* socket, const void* buffer, size_t bytes );
-bool verified_receive( Socket* socket, void* buffer, size_t bytes );
 bool get_name( const char* descriptor, Name* name, const char* optional_arg );
 Password* copy_password( Password* password, const char* password_cstr );
 

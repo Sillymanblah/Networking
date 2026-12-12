@@ -4,6 +4,7 @@
 
 #include <string.h>
 #include <malloc.h>
+#include <threads.h>
 
 bool verify_server( Socket* socket, const Name* user, Name* their_name, const Password* password )
 {
@@ -45,13 +46,91 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 	return response == VERIFICATION_SUCCESS;
 }
 
-void user_handler();
-void inbound_handler();
-void outbound_handler();
+typedef struct ChatMessage
+{
+	size_t length;
+	UserMessage* message;
+} ChatMessage;
+
+define_list( ChatMessage )
+
+static ChatMessageList message_history = empty_ll();
+static mtx_t lock;
+
+typedef struct MessageBuilder
+{
+	char* buffer;
+	size_t length;
+	size_t size;
+} MessageBuilder;
+
+static MessageBuilder current_message;
+
+#define MESSAGE_SIZE_INCREMENT 100
+
+int inbound_handler( Socket* socket )
+{
+	Packet data;
+	while ( socket_receive_packet( socket, &data ) );
+	{
+		ChatMessage message = { .length = data.length, .message = (UserMessage*)( data.data ) };
+
+		ll_append_data( &message_history, &message );
+	}
+
+	return 0;
+}
+
+void user_handler( Socket* socket )
+{
+	current_message.size = MESSAGE_SIZE_INCREMENT;
+	current_message.buffer = malloc( current_message.size );
+
+	do
+	{
+		char next;
+		while ( ( next = getchar() ) != '\n' )
+		{
+			if ( current_message.length == current_message.size )
+			{
+				char* new_buffer = realloc( current_message.buffer, current_message.size += MESSAGE_SIZE_INCREMENT );
+
+				if ( !new_buffer )
+				{
+					puts( "Program ran out of memory!" );
+					free( current_message.buffer );
+					return;
+				}
+
+				current_message.buffer = new_buffer;
+			}
+
+			current_message.buffer[ current_message.length++ ] = next;
+		}
+
+		if ( !socket_verified_send( socket, current_message.buffer, current_message.length ) )
+		{
+			puts( "Failed to send a message to the server..." );
+			free( current_message.buffer );
+			return;
+		}
+
+		current_message.length = 0;
+	}
+	while ( true );
+
+	// free( current_message.buffer );
+}
 
 void handle_communication( Socket* socket, const Name* room )
 {
+	thrd_t listener;
 
+	printf( "Room: \"%s\"", *room );
+
+	thrd_create( &listener, inbound_handler, socket );
+
+	user_handler( socket );
 }
 
 Result client( const char* host, const char* port, const char* name, const char* password )

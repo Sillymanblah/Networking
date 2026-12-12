@@ -47,7 +47,7 @@ bool verify_client( Socket* socket, const Name* room_name, Name* their_name, con
 
 typedef struct QueuedMessage
 {
-	uint32_t message_length;
+	size_t message_length;
 	UserMessage* message;
 } QueuedMessage;
 
@@ -63,10 +63,10 @@ define_list( Client )
 
 static mtx_t queue_lock;
 static cnd_t awaiter;
-static MessageList message_queue;
+static MessageList message_queue = empty_ll();
 
 static mtx_t client_lock;
-static ClientList clients;
+static ClientList clients = empty_ll();
 static volatile bool done = false;
 static FILE* log_file;
 
@@ -123,7 +123,7 @@ int distributor( void* unused )
 	}
 }
 
-void push_message( const Name* user, const Message* message, uint32_t length )
+void push_message( const Name* user, const char* message, uint32_t length )
 {
 	QueuedMessage sendable;
 	UserMessage* buffer;
@@ -158,12 +158,11 @@ int client_listen( Socket* socket, const Name* user )
 {
 	while ( true )
 	{
-		Message message;
+		Packet message;
 
-		size_t length = socket_receive( socket, &message, sizeof( Message ) );
-		if ( !length ) return 1;
+		if ( !socket_receive_packet( socket, &message ) ) return 1;
 
-		push_message( user, &message, (uint32_t) length );
+		push_message( user, message.data, (uint32_t) message.length );
 	}
 
 	return 0;
@@ -213,11 +212,11 @@ void handle_client( Socket* socket, const Name* user )
 	while ( mtx_unlock( &client_lock ) != thrd_success );
 
 	/// Send a notification of a new user in chat.
-	Message new_user_message; 
+	char new_user_message[ sizeof( Name ) + 40 ]; 
 
 	size_t length = sprintf( new_user_message, "The user \"%s\" has joined the chat!", user );
 
-	push_message( &system_messenger, &new_user_message, (uint32_t) length );
+	push_message( &system_messenger, new_user_message, (uint32_t) length );
 
 	/// Start the listener in a thread.
 	thrd_t client_thread;
