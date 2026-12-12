@@ -52,6 +52,15 @@ SocketAddressList socket_address_query( SocketType type, const char* host_addres
 
 typedef struct Socket Socket;
 
+typedef struct Packet
+{
+	/// @brief The data block itself.
+	char* data;
+
+	/// @brief The size/length of the data block in bytes.
+	size_t length;
+} Packet;
+
 Socket* socket_open( SocketType type );
 bool socket_bind( Socket* socket, const SocketAddress* address );
 bool socket_listen( Socket* socket, int backlog );
@@ -59,6 +68,10 @@ Socket* socket_accept( Socket* socket );
 bool socket_connect( Socket* socket, const SocketAddress* address );
 size_t socket_send( Socket* socket, const void* buffer, size_t bytes );
 size_t socket_receive( Socket* socket, void* buffer, size_t bytes );
+bool socket_verified_send( Socket* socket, const void* buffer, size_t bytes );
+bool socket_verified_receive( Socket* socket, void* buffer, size_t bytes );
+bool socket_send_packet( Socket* socket, const Packet* packet );
+bool socket_receive_packet( Socket* socket, Packet* packet );
 bool socket_close( Socket* socket );
 
 #endif // SOCKET_H

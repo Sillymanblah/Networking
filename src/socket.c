@@ -270,11 +270,14 @@ bool socket_connect( Socket* socket, const SocketAddress* address )
 	}
 }
 
-size_t socket_send( Socket* socket, const void* buffer, size_t bytes )
+static bool send_size( Socket* socket, size_t bytes )
 {
 	size_t size_block = htonll( bytes );
-	if ( send( socket->os_socket, (const char*)( &size_block ), sizeof( size_t ), MY_FLAGS ) != sizeof( size_t ) ) return 0;
+	return send( socket->os_socket, (const char*)( &size_block ), sizeof( size_t ), MY_FLAGS ) == sizeof( size_t );
+}
 
+static size_t do_send( Socket* socket, const void* buffer, size_t bytes )
+{
 	size_t remaining = bytes;
 	while ( remaining )
 	{
@@ -286,14 +289,17 @@ size_t socket_send( Socket* socket, const void* buffer, size_t bytes )
 	return bytes - remaining;
 }
 
-size_t socket_receive( Socket* socket, void* buffer, size_t bytes )
+static size_t receive_size( Socket* socket )
 {
 	size_t size_block;
 	if ( recv( socket->os_socket, (char*)( &size_block ), sizeof( size_t ), MY_FLAGS ) != sizeof( size_t ) ) return 0;
-	size_block = ntohll( size_block );
 
-	size_t count = min( size_block, bytes );
-	size_t remaining = count;
+	return ntohll( size_block );
+}
+
+static size_t do_receive( Socket* socket, void* buffer, size_t bytes )
+{
+	size_t remaining = bytes;
 	while ( remaining )
 	{
 		int count = CAP_INT( remaining );
@@ -301,7 +307,77 @@ size_t socket_receive( Socket* socket, void* buffer, size_t bytes )
 		if ( result == SOCKET_ERROR ) break;
 		remaining -= result;
 	}
-	return count - remaining;
+	return bytes - remaining;
+}
+
+size_t socket_send( Socket* socket, const void* buffer, size_t bytes )
+{
+	if ( !bytes ) return 0;
+
+	if ( !send_size( socket, bytes ) ) return 0;
+
+	return do_send( socket, buffer, bytes );
+}
+
+size_t socket_receive( Socket* socket, void* buffer, size_t bytes )
+{
+	if ( !bytes ) return 0;
+
+	size_t length = receive_size( socket );
+	if ( !length ) return 0;
+
+	length = ntohll( length );
+
+	return do_receive( socket, buffer, min( length, bytes ) );
+}
+
+bool socket_verified_send( Socket* socket, const void* buffer, size_t bytes )
+{
+	if ( !bytes ) return true;
+
+	size_t length = receive_size( socket );
+	if ( !send_size( socket, bytes ) )
+		return false;
+
+	return do_send( socket, buffer, length ) == length;
+}
+
+bool socket_verified_receive( Socket* socket, void* buffer, size_t bytes )
+{
+	if ( !bytes ) return true;
+
+	size_t length = receive_size( socket );
+	if ( length != bytes )
+		return false;
+
+	return do_receive( socket, buffer, length ) == length;
+}
+
+bool socket_send_packet( Socket* socket, Packet* packet )
+{
+	if ( !( packet->length ) ) return true;
+
+	if ( !send_size( socket, packet->length ) ) return false;
+	return do_send( socket, packet->data, packet->length ) == packet->length;
+}
+
+bool socket_receive_packet( Socket* socket, Packet* packet )
+{
+	size_t length = packet->length = receive_size( socket );
+	if ( !length ) return false;
+
+	void* data = malloc( length );
+	if ( !data ) return false;
+
+	if ( do_receive( socket, data, length ) != length )
+	{
+		free( data );
+		return false;
+	}
+
+	packet->data = data;
+
+	return true;
 }
 
 bool socket_close( Socket* socket )
