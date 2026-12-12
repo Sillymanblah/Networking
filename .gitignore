@@ -7,3 +7,6 @@ bin
 
 # Launch Configurations allowed
 !.vscode/launch.json
+
+# Log files
+*.log
