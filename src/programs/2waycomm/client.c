@@ -14,9 +14,9 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 
 	memcpy( &( ours.name ), user, sizeof( Name ) );
 
-	if ( !verified_send( socket, &ours, sizeof( ours ) ) ) return false;
+	if ( !socket_verified_send( socket, &ours, sizeof( ours ) ) ) return false;
 
-	if ( !verified_receive( socket, &theirs, sizeof( theirs ) ) ) return false;
+	if ( !socket_verified_receive( socket, &theirs, sizeof( theirs ) ) ) return false;
 
 	if ( memcmp( theirs.block, verification_block, sizeof( Block ) ) != 0 ) return false;
 
@@ -24,7 +24,7 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 
 	char response;
 
-	if ( !verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
+	if ( !socket_verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
 
 	if ( response == VERIFICATION_PASSWORD_REQUIRED )
 	{
@@ -38,9 +38,9 @@ bool verify_server( Socket* socket, const Name* user, Name* their_name, const Pa
 			password = &typed_password;
 		}
 
-		if ( !verified_send( socket, password, strlen( *password ) + 1 ) ) return false;
+		if ( !socket_verified_send( socket, password, strlen( *password ) + 1 ) ) return false;
 
-		if ( !verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
+		if ( !socket_verified_receive( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) return false;
 	}
 
 	return response == VERIFICATION_SUCCESS;

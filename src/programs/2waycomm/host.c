@@ -16,19 +16,19 @@ bool verify_client( Socket* socket, const Name* room_name, Name* their_name, con
 
 	bool verified = true;
 
-	if ( !verified_receive( socket, &theirs, sizeof( theirs ) ) ) verified = false;
+	if ( !socket_verified_receive( socket, &theirs, sizeof( theirs ) ) ) verified = false;
 
 	if ( memcmp( theirs.block, verification_block, sizeof( Block ) ) != 0 ) verified = false;
 
 	memcpy( &( ours.name ), room_name, sizeof( Name ) );
 
-	if ( !verified_send( socket, &ours, sizeof( ours ) ) ) verified = false;
+	if ( !socket_verified_send( socket, &ours, sizeof( ours ) ) ) verified = false;
 
 	memcpy( their_name, &( theirs.name ), sizeof( Name ) );
 
 	char response = verified ? ( password ? VERIFICATION_PASSWORD_REQUIRED : VERIFICATION_SUCCESS ) : VERIFICATION_FAILED;
 
-	if ( !verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
+	if ( !socket_verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
 
 	if ( verified && password )
 	{
@@ -39,7 +39,7 @@ bool verify_client( Socket* socket, const Name* room_name, Name* their_name, con
 
 		response = verified ? VERIFICATION_SUCCESS : VERIFICATION_FAILED;
 
-		if ( !verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
+		if ( !socket_verified_send( socket, &response, VERIFICATION_FOLLOW_UP_LENGTH ) ) verified = false;
 	}
 
 	return verified;
@@ -95,7 +95,7 @@ void distribute( QueuedMessage message )
 
 	for ( ClientNode* client = clients.head; client != NULL; client = client->next )
 	{
-		if ( !verified_send( client->data.socket, message.message, send_size ) )
+		if ( !socket_verified_send( client->data.socket, message.message, send_size ) )
 			host_log( "Failed to send message to user `%s`: \"%0.*s\"", client->data.user, message.message_length, message.message->message );
 	}
 

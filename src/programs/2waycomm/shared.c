@@ -49,12 +49,12 @@ void decrypt( Key* key, void* buffer, size_t length )
 	xor_block( *key, buffer, length );
 }
 
-bool verified_send( Socket* socket, const void* buffer, size_t bytes )
+bool socket_verified_send( Socket* socket, const void* buffer, size_t bytes )
 {
 	return socket_send( socket, buffer, bytes ) == bytes;
 }
 
-bool verified_receive( Socket* socket, void* buffer, size_t bytes )
+bool socket_verified_receive( Socket* socket, void* buffer, size_t bytes )
 {
 	return socket_receive( socket, buffer, bytes ) == bytes;
 }
